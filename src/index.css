@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #F5F0E8;
+  --color-cream-dark: #E8E0D0;
+  --color-cream-border: #DDD5C5;
+  --color-charcoal: #1E2328;
+  --color-charcoal-light: #2A3038;
+  --color-charcoal-lighter: #353D47;
+  --color-charcoal-hover: #3F4750;
+  --color-pos-orange: #D97B2B;
+  --color-pos-orange-light: #F5E6D0;
+  --color-pos-green: #2E7D4F;
+  --color-pos-green-light: #D4EDDA;
+  --color-pos-red: #C0392B;
+  --color-pos-red-light: #F8D7DA;
+  --color-pos-blue: #2C6FBF;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F7F7F5;
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #6B7280;
+  --color-text-muted: #9CA3AF;
+  --color-border: #E5E7EB;
+  --color-border-dark: #D1D5DB;
+  --font-family-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Base resets — only target html/body/root, not universal * which conflicts with Tailwind */
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-family-sans);
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #C0C0C0;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A0A0A0;
+}
+
+/* Touch optimization */
+button, [role="button"], input, select, a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, [role="button"], .select-none {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Active press feedback */
+button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform 0.05s ease;
+}
+
+/* Touch scrolling */
+* {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Utility: hide scrollbar but allow scroll */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}

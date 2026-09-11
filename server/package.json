@@ -1,0 +1,14 @@
+{
+  "name": "ally-cafe-print-server",
+  "version": "1.0.0",
+  "description": "ESC/POS thermal receipt print server for Ally Cafe POS",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "xlsx": "^0.18.5"
+  }
+}
