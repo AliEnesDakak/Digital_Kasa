@@ -7,19 +7,19 @@
 // ─── ESC/POS Command Constants ────────────────────────────────
 
 const CMD = {
-  INIT:               Buffer.from([0x1B, 0x40]),             // ESC @  — Initialize printer
-  LF:                 Buffer.from([0x0A]),                    // Line feed
-  ALIGN_LEFT:         Buffer.from([0x1B, 0x61, 0x00]),       // ESC a 0
-  ALIGN_CENTER:       Buffer.from([0x1B, 0x61, 0x01]),       // ESC a 1
-  ALIGN_RIGHT:        Buffer.from([0x1B, 0x61, 0x02]),       // ESC a 2
-  BOLD_ON:            Buffer.from([0x1B, 0x45, 0x01]),       // ESC E 1
-  BOLD_OFF:           Buffer.from([0x1B, 0x45, 0x00]),       // ESC E 0
-  FONT_NORMAL:        Buffer.from([0x1D, 0x21, 0x00]),       // GS ! 0x00 — Normal size
-  FONT_DOUBLE:        Buffer.from([0x1D, 0x21, 0x11]),       // GS ! 0x11 — Double width + height
+  INIT: Buffer.from([0x1B, 0x40]),             // ESC @  — Initialize printer
+  LF: Buffer.from([0x0A]),                    // Line feed
+  ALIGN_LEFT: Buffer.from([0x1B, 0x61, 0x00]),       // ESC a 0
+  ALIGN_CENTER: Buffer.from([0x1B, 0x61, 0x01]),       // ESC a 1
+  ALIGN_RIGHT: Buffer.from([0x1B, 0x61, 0x02]),       // ESC a 2
+  BOLD_ON: Buffer.from([0x1B, 0x45, 0x01]),       // ESC E 1
+  BOLD_OFF: Buffer.from([0x1B, 0x45, 0x00]),       // ESC E 0
+  FONT_NORMAL: Buffer.from([0x1D, 0x21, 0x00]),       // GS ! 0x00 — Normal size
+  FONT_DOUBLE: Buffer.from([0x1D, 0x21, 0x11]),       // GS ! 0x11 — Double width + height
   FONT_DOUBLE_HEIGHT: Buffer.from([0x1D, 0x21, 0x01]),       // GS ! 0x01 — Double height only
-  FONT_DOUBLE_WIDTH:  Buffer.from([0x1D, 0x21, 0x10]),       // GS ! 0x10 — Double width only
-  CUT_PAPER:          Buffer.from([0x1D, 0x56, 0x42, 0x00]), // GS V 66 0 — Partial cut
-  FEED_LINES:         (n) => Buffer.from([0x1B, 0x64, n]),   // ESC d n — Feed n lines
+  FONT_DOUBLE_WIDTH: Buffer.from([0x1D, 0x21, 0x10]),       // GS ! 0x10 — Double width only
+  CUT_PAPER: Buffer.from([0x1D, 0x56, 0x42, 0x00]), // GS V 66 0 — Partial cut
+  FEED_LINES: (n) => Buffer.from([0x1B, 0x64, n]),   // ESC d n — Feed n lines
 };
 
 // ─── Turkish Character Sanitization ───────────────────────────
@@ -57,86 +57,87 @@ function lineLeftRight(left, right, totalWidth = 48) {
 // ─── Receipt Builders ─────────────────────────────────────────
 
 /**
- * Build the main sales receipt as an ESC/POS byte buffer.
+ * Build a kitchen / preparation order receipt as an ESC/POS byte buffer.
+ * This is a simplified receipt designed for cooks — no prices, totals, or
+ * payment info. Item lines are printed in double-width + double-height so
+ * they can be read from a distance.
  *
  * @param {Object}  order        – { id, items: [{name, price, qty}], total, paymentMethod, createdAt }
  * @param {number}  orderNumber  – Sequential display number (e.g. daily counter)
- * @param {string}  storeName    – Store name for header (default: 'ALLY CAFE')
+ * @param {string}  storeName    – (unused, kept for API compat)
  * @param {number}  paperWidth   – Characters per line (48 for 80 mm, 32 for 58 mm)
  * @returns {Buffer} Ready-to-send ESC/POS byte buffer
  */
 function buildReceipt(order, orderNumber = 1, storeName = 'ALLY CAFE', paperWidth = 48) {
   const parts = [];
-  const sep    = '-'.repeat(paperWidth);
-  const dblSep = '='.repeat(paperWidth);
+  const sep = '-'.repeat(paperWidth);
 
-  const date    = new Date(order.createdAt);
+  // Double-width mode halves the characters per line
+  const doubleWidthCols = Math.floor(paperWidth / 2);
+
+  const date = new Date(order.createdAt);
   const dateStr = date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const timeStr = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
   // ── Initialize
   parts.push(CMD.INIT);
 
-  // ── Order number (left-aligned, bold)
+  // ── 1. Order number (left-aligned, plain number)
   parts.push(CMD.ALIGN_LEFT);
   parts.push(CMD.BOLD_ON);
-  parts.push(Buffer.from(sanitizeTurkish(`Siparis No: ${orderNumber}\n`)));
+  parts.push(Buffer.from(sanitizeTurkish(`${orderNumber}\n`)));
   parts.push(CMD.BOLD_OFF);
 
-  // ── Top separator
-  parts.push(Buffer.from(dblSep + '\n'));
-
-  // ── Store name (centered, large font, bold)
+  // ── 2. Title (centered, normal font)
   parts.push(CMD.ALIGN_CENTER);
-  parts.push(CMD.FONT_DOUBLE);
   parts.push(CMD.BOLD_ON);
-  parts.push(Buffer.from(sanitizeTurkish(storeName) + '\n'));
-  parts.push(CMD.FONT_NORMAL);
+  parts.push(Buffer.from(sanitizeTurkish('Hizli siparis\n')));
   parts.push(CMD.BOLD_OFF);
 
-  // ── Separator
-  parts.push(Buffer.from(dblSep + '\n'));
-
-  // ── Date & Time
+  // ── 3. Date & Time (left-aligned, normal font)
   parts.push(CMD.ALIGN_LEFT);
-  parts.push(Buffer.from(sanitizeTurkish(`TARIH: ${dateStr}\n`)));
-  parts.push(Buffer.from(sanitizeTurkish(`SAAT:  ${timeStr}\n`)));
+  parts.push(Buffer.from(sanitizeTurkish(`TARIH:  ${dateStr}\n`)));
+  parts.push(Buffer.from(sanitizeTurkish(`SAAT:   ${timeStr}\n`)));
 
-  // ── Items separator
+  // ── 4. Separator
   parts.push(Buffer.from(sep + '\n'));
 
-  // ── Order items
+  // ── 5. Order items (DOUBLE WIDTH + DOUBLE HEIGHT for kitchen readability)
+  parts.push(CMD.FONT_DOUBLE);  // GS ! 0x11 — double width + double height
+  parts.push(CMD.BOLD_ON);
+
   order.items.forEach(item => {
-    const name  = sanitizeTurkish(item.name);
-    const qty   = String(item.qty);
-    const price = (item.price * item.qty).toFixed(2);
-    const line  = lineLeftRight(name, `${qty} x ${price}`, paperWidth);
-    parts.push(Buffer.from(line + '\n'));
+    const name = sanitizeTurkish(item.name).toUpperCase();
+    const qty = String(item.qty);
+
+    // In double-width mode each char takes 2 columns, so we use doubleWidthCols
+    // If the name fits in one line (with room for qty), print on one line
+    const maxNameWidth = doubleWidthCols - qty.length - 1; // -1 for gap
+
+    if (name.length <= maxNameWidth) {
+      // Single line: name left, qty right
+      const line = lineLeftRight(name, qty, doubleWidthCols);
+      parts.push(Buffer.from(line + '\n'));
+    } else {
+      // Multi-line: wrap name, put qty on the first line's right side
+      const firstPart = name.substring(0, maxNameWidth);
+      const rest = name.substring(maxNameWidth);
+      // First line with qty
+      parts.push(Buffer.from(lineLeftRight(firstPart, qty, doubleWidthCols) + '\n'));
+      // Remaining lines (wrap at doubleWidthCols)
+      for (let i = 0; i < rest.length; i += doubleWidthCols) {
+        const chunk = rest.substring(i, i + doubleWidthCols);
+        parts.push(Buffer.from(chunk + '\n'));
+      }
+    }
   });
 
-  // ── Total separator
-  parts.push(Buffer.from(sep + '\n'));
-
-  // ── Total (bold, double height)
-  parts.push(CMD.BOLD_ON);
-  parts.push(CMD.FONT_DOUBLE_HEIGHT);
-  parts.push(Buffer.from(lineLeftRight('TOPLAM:', `${order.total.toFixed(2)} TL`, paperWidth) + '\n'));
+  // ── Reset font to normal
   parts.push(CMD.FONT_NORMAL);
   parts.push(CMD.BOLD_OFF);
 
-  // ── Payment method
-  parts.push(Buffer.from(lineLeftRight('ODEME:', sanitizeTurkish(order.paymentMethod), paperWidth) + '\n'));
-
-  // ── Bottom separator
-  parts.push(Buffer.from(dblSep + '\n'));
-
-  // ── Thank you (centered)
-  parts.push(CMD.ALIGN_CENTER);
-  parts.push(Buffer.from(sanitizeTurkish('Tesekkur ederiz!\n')));
-  parts.push(CMD.ALIGN_LEFT);
-
-  // ── Feed & cut
-  parts.push(CMD.FEED_LINES(4));
+  // ── 6. Feed & cut
+  parts.push(CMD.FEED_LINES(3));
   parts.push(CMD.CUT_PAPER);
 
   return Buffer.concat(parts);

@@ -6,6 +6,7 @@ import useHistoryStore from '../../stores/historyStore';
 import useStockStore from '../../stores/stockStore';
 import usePrinterStore from '../../stores/printerStore';
 import { printReceipt } from '../../services/printService';
+import { syncToServerNow } from '../../services/dbSync';
 import CartItem from './CartItem';
 import { formatTL } from '../../utils/formatCurrency';
 
@@ -13,6 +14,7 @@ export default function ReceiptPanel() {
   const {
     items,
     lastPayment,
+    lastCompletedOrder,
     addItem,
     removeItem,
     incrementQty,
@@ -24,8 +26,10 @@ export default function ReceiptPanel() {
   } = useOrderStore();
 
   const addSale = useSessionStore(s => s.addSale);
+  const revertSale = useSessionStore(s => s.revertSale);
   const addOrder = useHistoryStore(s => s.addOrder);
   const decreaseStockBatch = useStockStore(s => s.decreaseStockBatch);
+  const increaseStockBatch = useStockStore(s => s.increaseStockBatch);
   const { autoPrint, printerName, backendUrl, storeName, paperWidth } = usePrinterStore();
 
   const [bulkMode, setBulkMode] = useState(false);
@@ -38,8 +42,10 @@ export default function ReceiptPanel() {
     if (order) {
       addSale(order.total, method);
       addOrder(order);
-      // Satış sonrası stoktan düş
+      // Satış sonrası stoktan anında düş
       decreaseStockBatch(order.items);
+      // Sunucu ve Excel veritabanına anında kaydet
+      syncToServerNow();
 
       // Otomatik fiş yazdırma
       if (autoPrint) {
@@ -61,6 +67,19 @@ export default function ReceiptPanel() {
           setTimeout(() => setPrintStatus(null), 6000);
         }
       }
+    }
+  };
+
+  const handleReopen = () => {
+    if (lastCompletedOrder) {
+      // Geri açılan siparişin stoğunu iade et
+      increaseStockBatch(lastCompletedOrder.items);
+      // Kasadaki satış toplamından düş
+      revertSale(lastCompletedOrder.total, lastCompletedOrder.paymentMethod);
+      // Siparişi sepete geri al
+      reopenLastOrder();
+      // Sunucu ve Excel dosyasını güncelle
+      syncToServerNow();
     }
   };
 
@@ -96,8 +115,8 @@ export default function ReceiptPanel() {
             </span>
           </div>
           <button
-            onClick={reopenLastOrder}
-            className="flex items-center gap-1 mt-1.5 text-[11px] font-medium text-pos-blue hover:underline"
+            onClick={handleReopen}
+            className="flex items-center gap-1 mt-1.5 text-[11px] font-medium text-pos-blue hover:underline cursor-pointer"
           >
             <RotateCcw size={12} />
             Son siparişi geri aç

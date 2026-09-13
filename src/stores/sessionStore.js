@@ -65,6 +65,28 @@ const useSessionStore = create(
         });
       },
 
+      revertSale: (amount, method) => {
+        const { dailyTotals, dailyOrderCount } = get();
+        const updated = { ...dailyTotals };
+        switch (method) {
+          case 'Nakit':
+            updated.cash = Math.max(0, updated.cash - amount);
+            break;
+          case 'Kredi Kartı':
+            updated.creditCard = Math.max(0, updated.creditCard - amount);
+            break;
+          case 'Cariye':
+            updated.accountTransfer = Math.max(0, updated.accountTransfer - amount);
+            break;
+          default:
+            updated.other = Math.max(0, updated.other - amount);
+        }
+        set({
+          dailyTotals: updated,
+          dailyOrderCount: Math.max(0, dailyOrderCount - 1),
+        });
+      },
+
       getTotalSales: () => {
         const { dailyTotals } = get();
         return dailyTotals.cash + dailyTotals.creditCard + dailyTotals.accountTransfer + dailyTotals.other;

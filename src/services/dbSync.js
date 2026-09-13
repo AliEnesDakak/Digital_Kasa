@@ -89,10 +89,25 @@ export async function initDbSync() {
     if (res.ok) {
       const { success, data } = await res.json();
       if (success && data) {
-        // If local stock is empty but server has stock, hydrate it
+        // Reconcile stock from server disk
         const currentStock = useStockStore.getState().items || [];
-        if (currentStock.length === 0 && Array.isArray(data.stock) && data.stock.length > 0) {
-          useStockStore.getState().setItems(data.stock);
+        if (Array.isArray(data.stock) && data.stock.length > 0) {
+          if (currentStock.length === 0) {
+            useStockStore.getState().setItems(data.stock);
+          } else {
+            useStockStore.getState().mergeServerStock(data.stock);
+          }
+        }
+
+        // Auto-link any unlinked stock items against active menu
+        const menuCategories = useMenuStore.getState().categories || [];
+        const prods = useMenuStore.getState().products || {};
+        const menuProducts = [];
+        menuCategories.forEach(c => {
+          (prods[c.id] || []).forEach(p => menuProducts.push(p));
+        });
+        if (menuProducts.length > 0) {
+          useStockStore.getState().autoLinkMenuProducts(menuProducts);
         }
 
         // If server DB is empty, push initial state to disk immediately

@@ -37,20 +37,10 @@ if not exist "server\node_modules" (
     popd
 )
 
-REM Arka plan sunucusunu baslat (Port 3001)
-echo [*] Yazici ve Veritabani sunucusu baslatiliyor...
-pushd server
-start "AllyCafe-Server" /MIN cmd /c "node index.js"
-popd
+REM Onceki oturumlardan kalan port cakismasini temizle
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":3001" ^| findstr "LISTENING"') do taskkill /f /pid %%a >nul 2>&1
 
-REM Sunucunun ayaga kalkmasi icin kisa bekleme
-ping 127.0.0.1 -n 3 >nul
-echo [OK] Yazici ve Veritabani sunucusu hazir (port 3001).
+REM Sunucu (Port 3001) ve Web Arayuzu (Port 5173) tek pencerede baslatiliyor
+echo [*] Sunucu ve Web arayuzu baslatiliyor...
 echo.
-
-REM Web arayuzunu baslat (Port 5173 - Tarayici otomatik acilir)
-echo [*] Web arayuzu baslatiliyor...
 call npm run dev
-
-REM Kapatilirken arka plan sunucusunu da temizle
-taskkill /FI "WINDOWTITLE eq AllyCafe-Server*" /T /F >nul 2>&1

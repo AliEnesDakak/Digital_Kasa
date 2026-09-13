@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Package,
   Search,
@@ -15,15 +15,25 @@ import {
   Link2,
   X,
   RefreshCw,
+  Zap,
 } from 'lucide-react';
 import useMenuStore from '../stores/menuStore';
 import useStockStore from '../stores/stockStore';
 import { downloadExcelDatabase, openDataFolder, syncToServerNow } from '../services/dbSync';
+import { isStockMatch } from '../utils/stockMatcher';
 
 const UNIT_OPTIONS = ['Adet', 'Şişe', 'Kutu', 'Paket', 'Porsiyon', 'Kg', 'Litre'];
 
 export default function Stock() {
-  const { items, addStockItem, updateStockItem, removeStockItem, adjustQuantity } = useStockStore();
+  const {
+    items,
+    addStockItem,
+    updateStockItem,
+    removeStockItem,
+    adjustQuantity,
+    autoLinkMenuProducts,
+    importAllMenuProducts,
+  } = useStockStore();
   const categories = useMenuStore(s => s.categories);
   const products = useMenuStore(s => s.products);
 
@@ -43,6 +53,13 @@ export default function Stock() {
     });
     return list;
   }, [categories, products]);
+
+  // Auto-link missing product IDs for existing stock items on mount
+  useEffect(() => {
+    if (menuProductList.length > 0) {
+      autoLinkMenuProducts(menuProductList);
+    }
+  }, [menuProductList, autoLinkMenuProducts]);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -144,9 +161,7 @@ export default function Stock() {
       const found = menuProductList.find(p => p.id === pId);
       if (found) {
         setFormProductName(found.name);
-        if (!formName) {
-          setFormName(found.name);
-        }
+        setFormName(found.name);
       }
     } else {
       setFormProductName('');
@@ -156,12 +171,24 @@ export default function Stock() {
   // Save Add/Edit
   const handleSaveItem = (e) => {
     e.preventDefault();
-    if (!formName.trim()) return;
+    const cleanName = formName.trim();
+    if (!cleanName) return;
+
+    // If no menu product was explicitly selected, try to auto-match by name
+    let finalPid = formProductId || null;
+    let finalPName = formProductName || '';
+    if (!finalPid) {
+      const autoFound = menuProductList.find(p => isStockMatch({ name: cleanName, productName: cleanName }, p));
+      if (autoFound) {
+        finalPid = autoFound.id;
+        finalPName = autoFound.name;
+      }
+    }
 
     const payload = {
-      name: formName.trim(),
-      productId: formProductId || null,
-      productName: formProductName || '',
+      name: cleanName,
+      productId: finalPid,
+      productName: finalPName,
       quantity: Number(formQuantity) || 0,
       unit: formUnit,
       lowStockThreshold: Number(formThreshold) || 10,
@@ -175,6 +202,17 @@ export default function Stock() {
     }
 
     setIsAddEditOpen(false);
+  };
+
+  // 1-Click Import all menu products into stock tracking
+  const handleImportAllMenu = async () => {
+    const added = importAllMenuProducts(categories, products);
+    if (added > 0) {
+      showNotice(`${added} yeni menü ürünü stok listesine eklendi ve bağlandı.`);
+      await syncToServerNow();
+    } else {
+      showNotice('Menüdeki tüm ürünler zaten stok takibinde mevcut.');
+    }
   };
 
   // Quick adjust (+/-)
@@ -235,7 +273,7 @@ export default function Stock() {
             </p>
           </div>
 
-          {/* Action buttons: Add Item & Excel DB */}
+          {/* Action buttons: Add Item, Import Menu & Excel DB */}
           <div className="flex items-center flex-wrap gap-2">
             <button
               onClick={handleOpenAdd}
@@ -243,6 +281,15 @@ export default function Stock() {
             >
               <Plus size={18} />
               <span>Yeni Stok Kalemi Ekle</span>
+            </button>
+
+            <button
+              onClick={handleImportAllMenu}
+              title="Menüde olan fakat stokta henüz bulunmayan tüm ürünleri tek tıkla stoğa ekle"
+              className="h-11 px-3.5 flex items-center gap-1.5 bg-white border border-border hover:border-pos-blue text-text-primary text-[12px] font-bold rounded-xl shadow-xs active:scale-95 transition cursor-pointer"
+            >
+              <Zap size={16} className="text-pos-blue" />
+              <span>Tüm Menüyü Stoğa Ekle</span>
             </button>
 
             <button
