@@ -23,7 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local database and excel generated files
+# Local database, backups and excel generated files
 server/data/*.xlsx
 server/data/*.json
+server/backups/
 !server/data/.gitkeep
