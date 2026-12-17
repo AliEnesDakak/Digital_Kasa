@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Clock, Plus, Trash2 } from 'lucide-react';
+import { Clock, Plus, Trash2, Search, X } from 'lucide-react';
 import useSessionStore from '../stores/sessionStore';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 // Native date formatting helpers (replaces date-fns)
 const formatDateTimeTR = (date) =>
@@ -15,6 +16,7 @@ import EndOfDay from '../components/session/EndOfDay';
 import { formatTLFull } from '../utils/formatCurrency';
 
 export default function DailySession() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
   const {
     sessionOpenedAt,
     isSessionOpen,
@@ -31,6 +33,11 @@ export default function DailySession() {
 
   const orders = useHistoryStore(s => s.orders);
   const [activeTab, setActiveTab] = useState('ozet');
+
+  // Search states for lists
+  const [ordersSearch, setOrdersSearch] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [expenseSearch, setExpenseSearch] = useState('');
 
   // Expense form state
   const [expenseDesc, setExpenseDesc] = useState('');
@@ -81,7 +88,14 @@ export default function DailySession() {
   const todayOrders = orders.filter(o => new Date(o.createdAt) >= filterStart);
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto scroll-smooth"
+    >
       <div className="max-w-[900px] mx-auto p-5">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
@@ -181,23 +195,56 @@ export default function DailySession() {
                 {todayOrders.length === 0 ? (
                   <p className="text-[13px] text-text-muted py-4 text-center">Bugün henüz adisyon yok.</p>
                 ) : (
-                  <div className="space-y-1">
-                    {todayOrders.map((order, i) => (
-                      <div key={order.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-muted">
-                        <div>
-                          <span className="text-[12px] font-bold text-text-primary">#{order.id.slice(-6)}</span>
-                          <span className="text-[11px] text-text-muted ml-2">
-                            {formatTimeTR(new Date(order.createdAt))}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-border font-medium">
-                            {order.paymentMethod}
-                          </span>
-                          <span className="text-[13px] font-bold tabular-nums">{formatTLFull(order.total)}</span>
-                        </div>
-                      </div>
-                    ))}
+                  <div>
+                    {/* Search bar for orders */}
+                    <div className="flex items-center gap-2 px-3 h-8 mb-2.5 bg-gray-50 border border-border rounded-lg">
+                      <Search size={14} className="text-text-muted shrink-0" />
+                      <input
+                        type="text"
+                        value={ordersSearch}
+                        onChange={(e) => setOrdersSearch(e.target.value)}
+                        placeholder="Adisyon No veya ödeme ara..."
+                        className="flex-1 text-[12px] bg-transparent outline-none placeholder:text-text-muted"
+                      />
+                      {ordersSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setOrdersSearch('')}
+                          className="p-0.5 text-text-muted hover:text-text-primary"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      {todayOrders
+                        .filter((order) => {
+                          if (!ordersSearch.trim()) return true;
+                          const q = ordersSearch.toLowerCase();
+                          return (
+                            order.id.toLowerCase().includes(q) ||
+                            (order.paymentMethod || '').toLowerCase().includes(q) ||
+                            (order.items || []).some((i) => i.name.toLowerCase().includes(q))
+                          );
+                        })
+                        .map((order) => (
+                          <div key={order.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-muted">
+                            <div>
+                              <span className="text-[12px] font-bold text-text-primary">#{order.id.slice(-6)}</span>
+                              <span className="text-[11px] text-text-muted ml-2">
+                                {formatTimeTR(new Date(order.createdAt))}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-border font-medium">
+                                {order.paymentMethod}
+                              </span>
+                              <span className="text-[13px] font-bold tabular-nums">{formatTLFull(order.total)}</span>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -241,32 +288,56 @@ export default function DailySession() {
                 {todayOrders.length === 0 ? (
                   <p className="text-[13px] text-text-muted py-4 text-center">Bugün henüz satış yok.</p>
                 ) : (
-                  <div className="space-y-1">
-                    {(() => {
-                      const productMap = {};
-                      todayOrders.forEach(order => {
-                        (order.items || []).forEach(item => {
-                          const key = item.id || item.name;
-                          if (productMap[key]) {
-                            productMap[key].qty += item.qty;
-                            productMap[key].total += item.price * item.qty;
-                          } else {
-                            productMap[key] = { name: item.name, qty: item.qty, total: item.price * item.qty };
-                          }
+                  <div>
+                    {/* Search bar for products report */}
+                    <div className="flex items-center gap-2 px-3 h-8 mb-2.5 bg-gray-50 border border-border rounded-lg">
+                      <Search size={14} className="text-text-muted shrink-0" />
+                      <input
+                        type="text"
+                        value={productSearch}
+                        onChange={(e) => setProductSearch(e.target.value)}
+                        placeholder="Satılan ürün ara..."
+                        className="flex-1 text-[12px] bg-transparent outline-none placeholder:text-text-muted"
+                      />
+                      {productSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setProductSearch('')}
+                          className="p-0.5 text-text-muted hover:text-text-primary"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      {(() => {
+                        const productMap = {};
+                        todayOrders.forEach(order => {
+                          (order.items || []).forEach(item => {
+                            const key = item.id || item.name;
+                            if (productMap[key]) {
+                              productMap[key].qty += item.qty;
+                              productMap[key].total += item.price * item.qty;
+                            } else {
+                              productMap[key] = { name: item.name, qty: item.qty, total: item.price * item.qty };
+                            }
+                          });
                         });
-                      });
-                      return Object.values(productMap)
-                        .sort((a, b) => b.qty - a.qty)
-                        .map((p, i) => (
-                          <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-muted">
-                            <div>
-                              <span className="text-[12px] font-bold text-text-primary">{p.name}</span>
-                              <span className="text-[11px] text-text-muted ml-2">×{p.qty}</span>
+                        return Object.values(productMap)
+                          .filter(p => !productSearch.trim() || p.name.toLowerCase().includes(productSearch.toLowerCase()))
+                          .sort((a, b) => b.qty - a.qty)
+                          .map((p, i) => (
+                            <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-muted">
+                              <div>
+                                <span className="text-[12px] font-bold text-text-primary">{p.name}</span>
+                                <span className="text-[11px] text-text-muted ml-2">×{p.qty}</span>
+                              </div>
+                              <span className="text-[13px] font-bold tabular-nums">{formatTLFull(p.total)}</span>
                             </div>
-                            <span className="text-[13px] font-bold tabular-nums">{formatTLFull(p.total)}</span>
-                          </div>
-                        ));
-                    })()}
+                          ));
+                      })()}
+                    </div>
                   </div>
                 )}
               </div>
@@ -304,11 +375,34 @@ export default function DailySession() {
                     <button
                       onClick={handleAddExpense}
                       disabled={!expenseDesc.trim() || !expenseAmount || parseFloat(expenseAmount) <= 0}
-                      className="h-9 px-3 bg-pos-blue text-white text-[12px] font-bold rounded-lg hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 shrink-0"
+                      className="h-9 px-3 bg-pos-blue text-white text-[12px] font-bold rounded-lg hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <Plus size={14} />
                       Ekle
                     </button>
+                  </div>
+                )}
+
+                {/* Search bar for expenses */}
+                {expenses && expenses.length > 0 && (
+                  <div className="flex items-center gap-2 px-3 h-8 mb-2.5 bg-gray-50 border border-border rounded-lg">
+                    <Search size={14} className="text-text-muted shrink-0" />
+                    <input
+                      type="text"
+                      value={expenseSearch}
+                      onChange={(e) => setExpenseSearch(e.target.value)}
+                      placeholder="Harcama ara..."
+                      className="flex-1 text-[12px] bg-transparent outline-none placeholder:text-text-muted"
+                    />
+                    {expenseSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setExpenseSearch('')}
+                        className="p-0.5 text-text-muted hover:text-text-primary"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -317,7 +411,9 @@ export default function DailySession() {
                   <p className="text-[13px] text-text-muted py-4 text-center">Henüz harcama eklenmedi.</p>
                 ) : (
                   <div className="space-y-1">
-                    {expenses.map(expense => (
+                    {expenses
+                      .filter(e => !expenseSearch.trim() || e.description.toLowerCase().includes(expenseSearch.toLowerCase()))
+                      .map(expense => (
                       <div key={expense.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-muted group">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[12px] font-bold text-text-primary truncate">{expense.description}</span>

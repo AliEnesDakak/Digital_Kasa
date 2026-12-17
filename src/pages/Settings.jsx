@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Store, Database, Trash2, FileSpreadsheet, FolderOpen, RefreshCw, CheckCircle } from 'lucide-react';
 import { downloadExcelDatabase, openDataFolder, syncToServerNow } from '../services/dbSync';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 export default function Settings() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
   const [storeName, setStoreName] = useState('Ally Cafe');
   const [currency, setCurrency] = useState('TRY');
   const [syncStatus, setSyncStatus] = useState('');
@@ -26,7 +28,14 @@ export default function Settings() {
   };
 
   return (
-    <div className="h-full overflow-y-auto select-none">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto select-none scroll-smooth"
+    >
       <div className="max-w-[650px] mx-auto p-4 md:p-6 pb-20">
         <h2 className="text-[20px] font-black text-text-primary mb-4">Ayarlar</h2>
 

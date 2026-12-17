@@ -5,8 +5,10 @@ import DateRangePicker from '../components/reports/DateRangePicker';
 import SalesChart from '../components/reports/SalesChart';
 import { formatTLFull } from '../utils/formatCurrency';
 import { downloadExcelDatabase, syncToServerNow } from '../services/dbSync';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 export default function Reports() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
   const getDailySalesSummary = useHistoryStore(s => s.getDailySalesSummary);
   const orders = useHistoryStore(s => s.orders);
 
@@ -54,7 +56,14 @@ export default function Reports() {
   };
 
   return (
-    <div className="h-full overflow-y-auto select-none">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto select-none scroll-smooth"
+    >
       <div className="max-w-[950px] mx-auto p-4 md:p-6 pb-20">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">

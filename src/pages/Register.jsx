@@ -1,8 +1,10 @@
 import { Calculator, Banknote, CreditCard, Receipt } from 'lucide-react';
 import useSessionStore from '../stores/sessionStore';
 import { formatTLFull } from '../utils/formatCurrency';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 export default function Register() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
   const { dailyTotals, dailyOrderCount } = useSessionStore();
   const totalSales = dailyTotals.cash + dailyTotals.creditCard + dailyTotals.accountTransfer + dailyTotals.other;
 
@@ -14,7 +16,14 @@ export default function Register() {
   ];
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto scroll-smooth"
+    >
       <div className="max-w-[600px] mx-auto p-5">
         <h2 className="text-[18px] font-extrabold text-text-primary mb-1">Kasa</h2>
         <p className="text-[13px] text-text-muted mb-5">Günlük kasa durumu</p>

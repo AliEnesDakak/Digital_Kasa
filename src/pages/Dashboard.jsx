@@ -1,10 +1,14 @@
-import { Zap, BarChart3, ClipboardList, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Zap, BarChart3, ClipboardList, Sun, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import useSessionStore from '../stores/sessionStore';
 import useHistoryStore from '../stores/historyStore';
 import { formatTLFull } from '../utils/formatCurrency';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 export default function Dashboard() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
+  const [orderSearch, setOrderSearch] = useState('');
   const dailyTotals = useSessionStore(s => s.dailyTotals);
   const dailyOrderCount = useSessionStore(s => s.dailyOrderCount);
   const orders = useHistoryStore(s => s.orders);
@@ -24,7 +28,14 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto scroll-smooth"
+    >
       <div className="max-w-[900px] mx-auto p-5">
         <h2 className="text-[18px] font-extrabold text-text-primary mb-1">Ana sayfa</h2>
         <p className="text-[13px] text-text-muted mb-5">Hoş geldiniz. Bugünkü özet aşağıda.</p>
@@ -69,9 +80,30 @@ export default function Dashboard() {
         </div>
 
         {/* Recent orders */}
-        <div className="bg-white border border-border rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-border">
+        <div className="bg-white border border-border rounded-xl overflow-hidden shadow-2xs">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3">
             <span className="text-[13px] font-bold text-text-primary">Son siparişler</span>
+            {todayOrders.length > 0 && (
+              <div className="flex items-center gap-1.5 px-2.5 h-7 bg-gray-50 border border-border rounded-lg max-w-[200px]">
+                <Search size={12} className="text-text-muted shrink-0" />
+                <input
+                  type="text"
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  placeholder="Siparişte ara..."
+                  className="flex-1 text-[11px] bg-transparent outline-none placeholder:text-text-muted"
+                />
+                {orderSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setOrderSearch('')}
+                    className="text-text-muted hover:text-text-primary p-0.5"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           {todayOrders.length === 0 ? (
             <div className="px-4 py-8 text-center">
@@ -79,7 +111,19 @@ export default function Dashboard() {
             </div>
           ) : (
             <div>
-              {todayOrders.slice(-10).reverse().map(order => (
+              {todayOrders
+                .slice(-20)
+                .reverse()
+                .filter(order => {
+                  if (!orderSearch.trim()) return true;
+                  const q = orderSearch.toLowerCase();
+                  return (
+                    order.id.toLowerCase().includes(q) ||
+                    (order.paymentMethod || '').toLowerCase().includes(q) ||
+                    (order.items || []).some(i => i.name.toLowerCase().includes(q))
+                  );
+                })
+                .map(order => (
                 <div key={order.id} className="flex items-center justify-between px-4 py-2.5 border-b border-border last:border-0 hover:bg-surface-muted">
                   <div>
                     <span className="text-[12px] font-bold text-text-primary">#{order.id.slice(-6)}</span>

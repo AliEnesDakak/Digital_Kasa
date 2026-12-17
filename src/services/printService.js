@@ -6,6 +6,45 @@
  */
 
 /**
+ * Fetch saved printer settings from the backend database.
+ */
+export async function fetchPrinterSettings(backendUrl = 'http://localhost:3001') {
+  try {
+    const res = await fetch(`${backendUrl}/api/printer-settings`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.settings || null;
+  } catch (err) {
+    console.warn('[PrintService] Yazıcı ayarları sunucudan alınamadı:', err.message);
+    return null;
+  }
+}
+
+/**
+ * Save printer settings to the backend database.
+ */
+export async function savePrinterSettingsApi(backendUrl = 'http://localhost:3001', settings = {}) {
+  try {
+    const res = await fetch(`${backendUrl}/api/printer-settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    if (!res.ok) {
+      return { success: false, error: `Sunucu hatası: ${res.status}` };
+    }
+    return await res.json();
+  } catch (err) {
+    return {
+      success: false,
+      error: 'Sunucuya bağlanılamadı. Print Server çalışıyor mu?',
+    };
+  }
+}
+
+/**
  * Print a receipt for a completed order.
  *
  * @param {Object} order        – The completed order object from orderStore
@@ -14,12 +53,7 @@
  * @returns {Promise<{ success: boolean, error?: string }>}
  */
 export async function printReceipt(order, orderNumber, config = {}) {
-  const {
-    backendUrl  = 'http://localhost:3001',
-    printerName = 'POS80',
-    storeName   = 'Ally Cafe',
-    paperWidth  = 48,
-  } = config;
+  const backendUrl = config.backendUrl || 'http://localhost:3001';
 
   try {
     const response = await fetch(`${backendUrl}/api/print-receipt`, {
@@ -28,9 +62,7 @@ export async function printReceipt(order, orderNumber, config = {}) {
       body: JSON.stringify({
         order,
         orderNumber,
-        printerName,
-        storeName: storeName.toUpperCase(),
-        paperWidth,
+        ...config,
       }),
     });
 
@@ -40,7 +72,6 @@ export async function printReceipt(order, orderNumber, config = {}) {
 
     return await response.json();
   } catch (err) {
-    // Network error — print server may not be running
     return {
       success: false,
       error: 'Yazıcı sunucusuna bağlanılamadı. Print Server çalışıyor mu?',
@@ -49,25 +80,16 @@ export async function printReceipt(order, orderNumber, config = {}) {
 }
 
 /**
- * Send a test print to verify printer connectivity.
+ * Send a test print to verify printer connectivity and template layout.
  */
 export async function testPrint(config = {}) {
-  const {
-    backendUrl  = 'http://localhost:3001',
-    printerName = 'POS80',
-    storeName   = 'Ally Cafe',
-    paperWidth  = 48,
-  } = config;
+  const backendUrl = config.backendUrl || 'http://localhost:3001';
 
   try {
     const response = await fetch(`${backendUrl}/api/test-print`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        printerName,
-        storeName: storeName.toUpperCase(),
-        paperWidth,
-      }),
+      body: JSON.stringify(config),
     });
 
     if (!response.ok) {
@@ -88,7 +110,9 @@ export async function testPrint(config = {}) {
  */
 export async function fetchPrinters(backendUrl = 'http://localhost:3001') {
   try {
-    const response = await fetch(`${backendUrl}/api/printers`);
+    const response = await fetch(`${backendUrl}/api/printers`, {
+      signal: AbortSignal.timeout(6000),
+    });
     if (!response.ok) return [];
     const data = await response.json();
     return data.printers || [];

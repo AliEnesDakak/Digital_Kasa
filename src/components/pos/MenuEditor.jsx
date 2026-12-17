@@ -12,12 +12,18 @@ import {
   ChevronRight,
   GripVertical,
   ArrowUpDown,
+  Search,
 } from 'lucide-react';
 import useMenuStore from '../../stores/menuStore';
 import useStockStore from '../../stores/stockStore';
 import { formatTL } from '../../utils/formatCurrency';
+import { useDragScroll } from '../../hooks/useDragScroll';
 
 export default function MenuEditor() {
+  const catScrollRef = useDragScroll({ direction: 'vertical' });
+  const prodScrollRef = useDragScroll({ direction: 'vertical' });
+  const [catSearch, setCatSearch] = useState('');
+  const [prodSearch, setProdSearch] = useState('');
   const {
     categories,
     products,
@@ -306,10 +312,42 @@ export default function MenuEditor() {
           </div>
         )}
 
+        {/* Search categories */}
+        <div className="px-2 py-1.5 border-b border-border bg-white shrink-0">
+          <div className="flex items-center gap-1.5 px-2 h-7 bg-gray-50 border border-border rounded-md">
+            <Search size={12} className="text-text-muted shrink-0" />
+            <input
+              type="text"
+              value={catSearch}
+              onChange={(e) => setCatSearch(e.target.value)}
+              placeholder="Kategori ara..."
+              className="flex-1 text-[11px] bg-transparent outline-none placeholder:text-text-muted"
+            />
+            {catSearch && (
+              <button
+                type="button"
+                onClick={() => setCatSearch('')}
+                className="text-text-muted hover:text-text-primary p-0.5"
+              >
+                <X size={11} />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Category list */}
-        <div className="flex-1 overflow-y-auto scrollbar-hide">
+        <div
+          ref={catScrollRef}
+          style={{
+            WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-y',
+          }}
+          className="flex-1 overflow-y-auto scrollbar-hide scroll-smooth"
+        >
           <div className="flex flex-col gap-1 p-1.5">
-            {categories.map((cat, index) => {
+            {categories
+              .filter((c) => !catSearch.trim() || c.name.toLowerCase().includes(catSearch.toLowerCase()))
+              .map((cat, index) => {
               const isActive = activeCategory === cat.id;
               const isEditing = editingCatId === cat.id;
               const count = (products[cat.id] || []).length;
@@ -525,8 +563,43 @@ export default function MenuEditor() {
           </div>
         )}
 
+        {/* Search products in active category */}
+        {activeCategory && categoryProducts.length > 0 && (
+          <div className="px-3 py-1.5 border-b border-border bg-white flex items-center gap-2 shrink-0">
+            <div className="flex-1 flex items-center gap-1.5 px-2.5 h-7 bg-gray-50 border border-border rounded-md">
+              <Search size={13} className="text-text-muted shrink-0" />
+              <input
+                type="text"
+                value={prodSearch}
+                onChange={(e) => setProdSearch(e.target.value)}
+                placeholder="Bu kategorideki ürünleri ara..."
+                className="flex-1 text-[11px] bg-transparent outline-none placeholder:text-text-muted"
+              />
+              {prodSearch && (
+                <button
+                  type="button"
+                  onClick={() => setProdSearch('')}
+                  className="text-text-muted hover:text-text-primary p-0.5"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+            <span className="text-[10px] font-bold text-text-muted shrink-0 tabular-nums">
+              {categoryProducts.filter((p) => !prodSearch.trim() || p.name.toLowerCase().includes(prodSearch.toLowerCase())).length} ürün
+            </span>
+          </div>
+        )}
+
         {/* Product list */}
-        <div className="flex-1 overflow-y-auto p-2.5 bg-surface-muted/50">
+        <div
+          ref={prodScrollRef}
+          style={{
+            WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-y',
+          }}
+          className="flex-1 overflow-y-auto p-2.5 bg-surface-muted/50 scroll-smooth"
+        >
           {!activeCategory ? (
             <div className="flex items-center justify-center h-full text-[13px] text-text-muted">
               Soldaki listeden bir kategori seçin
@@ -544,7 +617,9 @@ export default function MenuEditor() {
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
-              {categoryProducts.map((product, index) => {
+              {categoryProducts
+                .filter((p) => !prodSearch.trim() || p.name.toLowerCase().includes(prodSearch.toLowerCase()))
+                .map((product, index) => {
                 const isEditing = editingProdId === product.id;
                 const isFirst = index === 0;
                 const isLast = index === categoryProducts.length - 1;

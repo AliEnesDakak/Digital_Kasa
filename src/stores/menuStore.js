@@ -153,7 +153,7 @@ const useMenuStore = create(
       },
     }),
     {
-      name: 'ally-cafe-menu',
+      name: 'ally-cafe-menu-v4',
       storage: createJSONStorage(() => localStorage),
     }
   )

@@ -21,10 +21,12 @@ import useMenuStore from '../stores/menuStore';
 import useStockStore from '../stores/stockStore';
 import { downloadExcelDatabase, openDataFolder, syncToServerNow } from '../services/dbSync';
 import { isStockMatch } from '../utils/stockMatcher';
+import { useDragScroll } from '../hooks/useDragScroll';
 
 const UNIT_OPTIONS = ['Adet', 'Şişe', 'Kutu', 'Paket', 'Porsiyon', 'Kg', 'Litre'];
 
 export default function Stock() {
+  const pageScrollRef = useDragScroll({ direction: 'vertical' });
   const {
     items,
     addStockItem,
@@ -259,7 +261,14 @@ export default function Stock() {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-surface-base select-none">
+    <div
+      ref={pageScrollRef}
+      style={{
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y',
+      }}
+      className="h-full overflow-y-auto bg-surface-base select-none scroll-smooth"
+    >
       <div className="max-w-[1100px] mx-auto p-4 md:p-6 pb-20">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">

@@ -1,25 +1,25 @@
 /**
  * ESC/POS command builder for thermal receipt printers.
- * Generates raw byte buffers for Xprinter and compatible 80mm/58mm printers.
- * Turkish characters are sanitized to ASCII equivalents for maximum compatibility.
+ * Generates raw byte buffers for Xprinter, POS80, XP-80C and compatible 80mm/58mm printers.
+ * Turkish characters are sanitized to ASCII equivalents for maximum compatibility across all printer code pages.
  */
 
 // ─── ESC/POS Command Constants ────────────────────────────────
 
 const CMD = {
-  INIT: Buffer.from([0x1B, 0x40]),             // ESC @  — Initialize printer
-  LF: Buffer.from([0x0A]),                    // Line feed
-  ALIGN_LEFT: Buffer.from([0x1B, 0x61, 0x00]),       // ESC a 0
-  ALIGN_CENTER: Buffer.from([0x1B, 0x61, 0x01]),       // ESC a 1
-  ALIGN_RIGHT: Buffer.from([0x1B, 0x61, 0x02]),       // ESC a 2
-  BOLD_ON: Buffer.from([0x1B, 0x45, 0x01]),       // ESC E 1
-  BOLD_OFF: Buffer.from([0x1B, 0x45, 0x00]),       // ESC E 0
-  FONT_NORMAL: Buffer.from([0x1D, 0x21, 0x00]),       // GS ! 0x00 — Normal size
-  FONT_DOUBLE: Buffer.from([0x1D, 0x21, 0x11]),       // GS ! 0x11 — Double width + height
-  FONT_DOUBLE_HEIGHT: Buffer.from([0x1D, 0x21, 0x01]),       // GS ! 0x01 — Double height only
-  FONT_DOUBLE_WIDTH: Buffer.from([0x1D, 0x21, 0x10]),       // GS ! 0x10 — Double width only
-  CUT_PAPER: Buffer.from([0x1D, 0x56, 0x42, 0x00]), // GS V 66 0 — Partial cut
-  FEED_LINES: (n) => Buffer.from([0x1B, 0x64, n]),   // ESC d n — Feed n lines
+  INIT: Buffer.from([0x1B, 0x40]),                   // ESC @  — Initialize printer
+  LF: Buffer.from([0x0A]),                          // Line feed
+  ALIGN_LEFT: Buffer.from([0x1B, 0x61, 0x00]),             // ESC a 0
+  ALIGN_CENTER: Buffer.from([0x1B, 0x61, 0x01]),           // ESC a 1
+  ALIGN_RIGHT: Buffer.from([0x1B, 0x61, 0x02]),            // ESC a 2
+  BOLD_ON: Buffer.from([0x1B, 0x45, 0x01]),             // ESC E 1
+  BOLD_OFF: Buffer.from([0x1B, 0x45, 0x00]),            // ESC E 0
+  FONT_NORMAL: Buffer.from([0x1D, 0x21, 0x00]),         // GS ! 0x00 — Normal size
+  FONT_DOUBLE: Buffer.from([0x1D, 0x21, 0x11]),         // GS ! 0x11 — Double width + double height
+  FONT_DOUBLE_HEIGHT: Buffer.from([0x1D, 0x21, 0x01]),  // GS ! 0x01 — Double height only
+  FONT_DOUBLE_WIDTH: Buffer.from([0x1D, 0x21, 0x10]),   // GS ! 0x10 — Double width only
+  CUT_PAPER: Buffer.from([0x1D, 0x56, 0x42, 0x00]),   // GS V 66 0 — Partial cut
+  FEED_LINES: (n) => Buffer.from([0x1B, 0x64, n]),     // ESC d n — Feed n lines
 };
 
 // ─── Turkish Character Sanitization ───────────────────────────
@@ -35,13 +35,86 @@ const TURKISH_MAP = {
 
 /**
  * Replace Turkish special characters with ASCII equivalents.
- * This avoids code page configuration issues across different printer models.
  */
 function sanitizeTurkish(text) {
-  return text.replace(/[şŞğĞıİüÜöÖçÇ]/g, ch => TURKISH_MAP[ch] || ch);
+  if (text == null) return '';
+  return String(text).replace(/[şŞğĞıİüÜöÖçÇ]/g, ch => TURKISH_MAP[ch] || ch);
+}
+
+// ─── Font Application Helpers ─────────────────────────────────
+
+/**
+ * Apply designated ESC/POS font styling.
+ * @param {Array} parts
+ * @param {'normal' | 'bold' | 'double_height' | 'double'} fontType
+ */
+function applyFont(parts, fontType) {
+  switch (fontType) {
+    case 'double': // 2x Width & Height
+      parts.push(CMD.FONT_DOUBLE);
+      parts.push(CMD.BOLD_ON);
+      break;
+    case 'double_height': // 2x Height
+      parts.push(CMD.FONT_DOUBLE_HEIGHT);
+      parts.push(CMD.BOLD_ON);
+      break;
+    case 'double_width': // 2x Width
+      parts.push(CMD.FONT_DOUBLE_WIDTH);
+      parts.push(CMD.BOLD_ON);
+      break;
+    case 'bold': // Normal size + bold
+      parts.push(CMD.FONT_NORMAL);
+      parts.push(CMD.BOLD_ON);
+      break;
+    case 'normal':
+    default:
+      parts.push(CMD.FONT_NORMAL);
+      parts.push(CMD.BOLD_OFF);
+      break;
+  }
+}
+
+/**
+ * Reset font to standard normal size and unbold.
+ */
+function resetFont(parts) {
+  parts.push(CMD.FONT_NORMAL);
+  parts.push(CMD.BOLD_OFF);
 }
 
 // ─── Text Formatting Helpers ──────────────────────────────────
+
+/**
+ * Wrap text into multiple lines of at most `maxWidth` characters.
+ * Breaks on spaces where possible; hard-breaks if a word exceeds maxWidth.
+ */
+function wrapText(text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let current = '';
+
+  for (const word of words) {
+    if (word.length > maxWidth) {
+      // Hard-break an individual word that is longer than maxWidth
+      if (current.length > 0) { lines.push(current); current = ''; }
+      let remaining = word;
+      while (remaining.length > maxWidth) {
+        lines.push(remaining.substring(0, maxWidth));
+        remaining = remaining.substring(maxWidth);
+      }
+      current = remaining;
+    } else if (current.length === 0) {
+      current = word;
+    } else if (current.length + 1 + word.length <= maxWidth) {
+      current += ' ' + word;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current.length > 0) lines.push(current);
+  return lines;
+}
 
 /**
  * Create a line with left-aligned and right-aligned text columns.
@@ -54,124 +127,212 @@ function lineLeftRight(left, right, totalWidth = 48) {
   return l + ' '.repeat(gap) + r;
 }
 
+/**
+ * Format a number to currency string (e.g. "120.00 TL")
+ */
+function formatCurrency(amount) {
+  const num = typeof amount === 'number' ? amount : parseFloat(amount) || 0;
+  return num.toFixed(2) + ' TL';
+}
+
 // ─── Receipt Builders ─────────────────────────────────────────
 
 /**
- * Build a kitchen / preparation order receipt as an ESC/POS byte buffer.
- * This is a simplified receipt designed for cooks — no prices, totals, or
- * payment info. Item lines are printed in double-width + double-height so
- * they can be read from a distance.
- *
- * @param {Object}  order        – { id, items: [{name, price, qty}], total, paymentMethod, createdAt }
- * @param {number}  orderNumber  – Sequential display number (e.g. daily counter)
- * @param {string}  storeName    – (unused, kept for API compat)
- * @param {number}  paperWidth   – Characters per line (48 for 80 mm, 32 for 58 mm)
- * @returns {Buffer} Ready-to-send ESC/POS byte buffer
+ * Build a complete thermal sales receipt as an ESC/POS byte buffer.
+ * Supports individual font customization for each receipt section.
  */
-function buildReceipt(order, orderNumber = 1, storeName = 'ALLY CAFE', paperWidth = 48) {
+function buildReceipt(order, orderNumber = 1, options = {}) {
+  const {
+    storeName = 'ALLY CAFE',
+    footerMessage = 'Tesekkur ederiz!',
+    itemFontSize = 'large',     // Fallback legacy prop
+    paperWidth = 48,            // 48 for 80mm, 32 for 58mm
+    showOrderNumber = true,
+    showDateTime = true,
+    showPaymentMethod = true,
+    autoCut = true,
+
+    // Granular item-by-item font settings
+    headerFont = 'double',              // 'double' | 'double_height' | 'bold' | 'normal'
+    orderNumberFont = 'bold',           // 'bold' | 'double_height' | 'double' | 'normal'
+    dateTimeFont = 'normal',            // 'normal' | 'bold' | 'double_height'
+    itemFont = (itemFontSize === 'normal' ? 'normal' : 'double'), // 'double' | 'double_height' | 'bold' | 'normal'
+    totalFont = 'double_height',        // 'double_height' | 'double' | 'bold' | 'normal'
+    paymentFont = 'normal',             // 'normal' | 'bold' | 'double_height'
+    footerFont = 'normal',              // 'normal' | 'bold' | 'double_height' | 'double'
+  } = options;
+
   const parts = [];
-  const sep = '-'.repeat(paperWidth);
+  const width = Number(paperWidth) === 32 ? 32 : 48;
+  const doubleSep = '='.repeat(width);
+  const singleSep = '-'.repeat(width);
+  const doubleWidthCols = Math.floor(width / 2); // 24 for 80mm, 16 for 58mm
 
-  // Double-width mode halves the characters per line
-  const doubleWidthCols = Math.floor(paperWidth / 2);
-
-  const date = new Date(order.createdAt);
-  const dateStr = date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const date = order?.createdAt ? new Date(order.createdAt) : new Date();
+  const dateStr = date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const timeStr = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
-  // ── Initialize
+  // 1. Initialize printer
   parts.push(CMD.INIT);
 
-  // ── 1. Order number (left-aligned, plain number)
-  parts.push(CMD.ALIGN_LEFT);
-  parts.push(CMD.BOLD_ON);
-  parts.push(Buffer.from(sanitizeTurkish(`${orderNumber}\n`)));
-  parts.push(CMD.BOLD_OFF);
+  // 2. Sipariş No (En üstte sola yaslı)
+  if (showOrderNumber) {
+    parts.push(CMD.ALIGN_LEFT);
+    applyFont(parts, orderNumberFont);
+    const orderCols = (orderNumberFont === 'double' || orderNumberFont === 'double_width') ? doubleWidthCols : width;
+    parts.push(Buffer.from(sanitizeTurkish(`Siparis No: ${orderNumber}\n`)));
+    resetFont(parts);
+  }
 
-  // ── 2. Title (centered, normal font)
+  // 3. Ayraç: Çift çizgi
+  parts.push(CMD.ALIGN_LEFT);
+  resetFont(parts);
+  parts.push(Buffer.from(doubleSep + '\n'));
+
+  // 4. İşletme Başlığı (Ortalı)
+  const displayTitle = sanitizeTurkish(storeName || 'ALLY CAFE').toUpperCase();
   parts.push(CMD.ALIGN_CENTER);
-  parts.push(CMD.BOLD_ON);
-  parts.push(Buffer.from(sanitizeTurkish('Hizli siparis\n')));
-  parts.push(CMD.BOLD_OFF);
+  applyFont(parts, headerFont);
+  parts.push(Buffer.from(displayTitle + '\n'));
+  resetFont(parts);
 
-  // ── 3. Date & Time (left-aligned, normal font)
+  // 5. Tarih & Saat (Çift çizgi altında ortalı)
+  if (showDateTime) {
+    parts.push(CMD.ALIGN_CENTER);
+    applyFont(parts, dateTimeFont);
+    parts.push(Buffer.from(sanitizeTurkish(`${dateStr}  ${timeStr}\n`)));
+    resetFont(parts);
+  }
+
+  // 6. Ayraç: Tek çizgi
   parts.push(CMD.ALIGN_LEFT);
-  parts.push(Buffer.from(sanitizeTurkish(`TARIH:  ${dateStr}\n`)));
-  parts.push(Buffer.from(sanitizeTurkish(`SAAT:   ${timeStr}\n`)));
+  resetFont(parts);
+  parts.push(Buffer.from(singleSep + '\n'));
 
-  // ── 4. Separator
-  parts.push(Buffer.from(sep + '\n'));
+  // 7. Ürün Listesi
+  const isDoubleItem = itemFont === 'double' || itemFont === 'double_width';
+  const itemCols = isDoubleItem ? doubleWidthCols : width;
+  const items = Array.isArray(order?.items) ? order.items : [];
 
-  // ── 5. Order items (DOUBLE WIDTH + DOUBLE HEIGHT for kitchen readability)
-  parts.push(CMD.FONT_DOUBLE);  // GS ! 0x11 — double width + double height
-  parts.push(CMD.BOLD_ON);
+  parts.push(CMD.ALIGN_LEFT);
+  applyFont(parts, itemFont);
 
-  order.items.forEach(item => {
-    const name = sanitizeTurkish(item.name).toUpperCase();
-    const qty = String(item.qty);
+  items.forEach((item) => {
+    const name = sanitizeTurkish(item.name || 'Urun').toUpperCase();
+    const qty = item.qty || 1;
+    const price = (item.price || 0) * qty;
+    const priceStr = price.toFixed(2);
+    const prefix = `${qty}x `;
 
-    // In double-width mode each char takes 2 columns, so we use doubleWidthCols
-    // If the name fits in one line (with room for qty), print on one line
-    const maxNameWidth = doubleWidthCols - qty.length - 1; // -1 for gap
+    const maxSingleLineName = itemCols - priceStr.length - prefix.length - 1;
 
-    if (name.length <= maxNameWidth) {
-      // Single line: name left, qty right
-      const line = lineLeftRight(name, qty, doubleWidthCols);
+    if (name.length <= maxSingleLineName) {
+      // Tek satıra sığıyor: "Nx ÜRÜN ADI          99.99"
+      const left = `${prefix}${name}`;
+      const line = lineLeftRight(left, priceStr, itemCols);
       parts.push(Buffer.from(line + '\n'));
     } else {
-      // Multi-line: wrap name, put qty on the first line's right side
-      const firstPart = name.substring(0, maxNameWidth);
-      const rest = name.substring(maxNameWidth);
-      // First line with qty
-      parts.push(Buffer.from(lineLeftRight(firstPart, qty, doubleWidthCols) + '\n'));
-      // Remaining lines (wrap at doubleWidthCols)
-      for (let i = 0; i < rest.length; i += doubleWidthCols) {
-        const chunk = rest.substring(i, i + doubleWidthCols);
-        parts.push(Buffer.from(chunk + '\n'));
-      }
+      // Uzun isim: kelime bazlı satır sarmalama
+      // İlk satırda "Nx " prefix'i ile başla, sonraki satırlar girintili
+      const firstLineMax = itemCols - prefix.length - priceStr.length - 1;
+      const fullNameForWrap = name;
+      const nameLines = wrapText(fullNameForWrap, itemCols - prefix.length);
+
+      nameLines.forEach((nameLine, idx) => {
+        const isLast = idx === nameLines.length - 1;
+        if (isLast) {
+          // Son satırda fiyat sağa yaslanır
+          const left = (idx === 0 ? prefix : '   ') + nameLine;
+          const line = lineLeftRight(left, priceStr, itemCols);
+          parts.push(Buffer.from(line + '\n'));
+        } else {
+          // Ara satırlarda sadece isim, prefix girintisi ile
+          const left = (idx === 0 ? prefix : '   ') + nameLine;
+          parts.push(Buffer.from(left + '\n'));
+        }
+      });
     }
   });
 
-  // ── Reset font to normal
-  parts.push(CMD.FONT_NORMAL);
-  parts.push(CMD.BOLD_OFF);
+  resetFont(parts);
 
-  // ── 6. Feed & cut
+  // 8. Ayraç: Tek çizgi
+  parts.push(CMD.ALIGN_LEFT);
+  resetFont(parts);
+  parts.push(Buffer.from(singleSep + '\n'));
+
+  // 9. Toplam & Ödeme
+  const orderTotal = typeof order?.total === 'number' ? order.total : parseFloat(order?.total) || 0;
+  const totalStr = formatCurrency(orderTotal);
+  const isDoubleTotal = totalFont === 'double' || totalFont === 'double_width';
+  const totalCols = isDoubleTotal ? doubleWidthCols : width;
+
+  parts.push(CMD.ALIGN_LEFT);
+  applyFont(parts, totalFont);
+  const totalLine = lineLeftRight('TOPLAM:', totalStr, totalCols);
+  parts.push(Buffer.from(totalLine + '\n'));
+  resetFont(parts);
+
+  // Ödeme Yöntemi
+  if (showPaymentMethod) {
+    const method = sanitizeTurkish(order?.paymentMethod || 'Kredi Karti');
+    const isDoublePayment = paymentFont === 'double' || paymentFont === 'double_width';
+    const payCols = isDoublePayment ? doubleWidthCols : width;
+
+    parts.push(CMD.ALIGN_LEFT);
+    applyFont(parts, paymentFont);
+    const paymentLine = lineLeftRight('ODEME:', method, payCols);
+    parts.push(Buffer.from(paymentLine + '\n'));
+    resetFont(parts);
+  }
+
+  // 10. Kapanış Ayracı: Çift çizgi
+  parts.push(CMD.ALIGN_LEFT);
+  resetFont(parts);
+  parts.push(Buffer.from(doubleSep + '\n'));
+
+  // 11. Kapanış Mesajı (Ortalı)
+  if (footerMessage) {
+    parts.push(CMD.ALIGN_CENTER);
+    applyFont(parts, footerFont);
+    parts.push(Buffer.from(sanitizeTurkish(footerMessage) + '\n'));
+    resetFont(parts);
+  }
+
+  // 12. Kağıt besleme & kesme
   parts.push(CMD.FEED_LINES(3));
-  parts.push(CMD.CUT_PAPER);
+
+  if (autoCut) {
+    parts.push(CMD.CUT_PAPER);
+  }
 
   return Buffer.concat(parts);
 }
 
 /**
- * Build a short test receipt to verify printer connectivity.
+ * Build a realistic test receipt based on user configurations.
  */
-function buildTestReceipt(storeName = 'ALLY CAFE', paperWidth = 48) {
-  const parts = [];
-  const sep = '-'.repeat(paperWidth);
+function buildTestReceipt(options = {}) {
+  const sampleOrder = {
+    id: 'TEST-' + Math.floor(1000 + Math.random() * 9000),
+    createdAt: new Date().toISOString(),
+    items: [
+      { name: 'Filtre Kahve', qty: 2, price: 45.00 },
+      { name: 'Cheesecake Dilim', qty: 1, price: 75.00 },
+      { name: 'Su', qty: 1, price: 15.00 },
+    ],
+    total: 180.00,
+    paymentMethod: 'Kredi Karti',
+  };
 
-  parts.push(CMD.INIT);
-
-  parts.push(CMD.ALIGN_CENTER);
-  parts.push(CMD.FONT_DOUBLE);
-  parts.push(CMD.BOLD_ON);
-  parts.push(Buffer.from(sanitizeTurkish(storeName) + '\n'));
-  parts.push(CMD.FONT_NORMAL);
-  parts.push(CMD.BOLD_OFF);
-
-  parts.push(Buffer.from(sep + '\n'));
-  parts.push(Buffer.from(sanitizeTurkish('YAZICI TEST FISI\n')));
-  parts.push(Buffer.from(sanitizeTurkish('Baglanti basarili!\n')));
-  parts.push(Buffer.from(sep + '\n'));
-
-  const now = new Date();
-  parts.push(Buffer.from(sanitizeTurkish(`Tarih: ${now.toLocaleDateString('tr-TR')}\n`)));
-  parts.push(Buffer.from(sanitizeTurkish(`Saat:  ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}\n`)));
-
-  parts.push(CMD.FEED_LINES(4));
-  parts.push(CMD.CUT_PAPER);
-
-  return Buffer.concat(parts);
+  return buildReceipt(sampleOrder, 4, options);
 }
 
-module.exports = { buildReceipt, buildTestReceipt, sanitizeTurkish };
+module.exports = {
+  buildReceipt,
+  buildTestReceipt,
+  sanitizeTurkish,
+  applyFont,
+  resetFont,
+  CMD,
+};

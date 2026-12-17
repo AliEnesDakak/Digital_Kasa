@@ -19,7 +19,7 @@ const fs      = require('fs');
 const os      = require('os');
 const { execFile, exec } = require('child_process');
 const { buildReceipt, buildTestReceipt } = require('./escpos');
-const { getDatabase, saveDatabase, DATA_DIR, EXCEL_FILE } = require('./database');
+const { getDatabase, saveDatabase, getPrinterSettings, savePrinterSettings, DATA_DIR, EXCEL_FILE } = require('./database');
 
 const app  = express();
 const PORT = 3001;
@@ -106,24 +106,51 @@ function listPrinters() {
 // ─── API Endpoints ────────────────────────────────────────────
 
 /**
+ * GET /api/printer-settings
+ * Retrieve stored printer and receipt template settings.
+ */
+app.get('/api/printer-settings', (_req, res) => {
+  try {
+    const settings = getPrinterSettings();
+    res.json({ success: true, settings });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/printer-settings
+ * Save printer and receipt template settings.
+ */
+app.post('/api/printer-settings', (req, res) => {
+  try {
+    const saved = savePrinterSettings(req.body || {});
+    res.json({ success: true, settings: saved });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * POST /api/print-receipt
- * Body: { order, orderNumber, printerName, storeName, paperWidth }
+ * Body: { order, orderNumber, ...settingsOverrides }
  */
 app.post('/api/print-receipt', async (req, res) => {
   try {
-    const { order, orderNumber, printerName, storeName, paperWidth } = req.body;
+    const { order, orderNumber } = req.body;
 
     if (!order || !order.items || order.items.length === 0) {
       return res.json({ success: false, error: 'Gecersiz siparis verisi' });
     }
 
-    const printer = printerName || 'POS80';
-    const buffer  = buildReceipt(
-      order,
-      orderNumber || 1,
-      storeName   || 'ALLY CAFE',
-      paperWidth  || 48
-    );
+    const savedSettings = getPrinterSettings();
+    const config = {
+      ...savedSettings,
+      ...(req.body || {}),
+    };
+
+    const printer = config.printerName || 'POS80';
+    const buffer  = buildReceipt(order, orderNumber || 1, config);
 
     const result = await sendToPrinter(printer, buffer);
     res.json(result);
@@ -135,13 +162,18 @@ app.post('/api/print-receipt', async (req, res) => {
 
 /**
  * POST /api/test-print
- * Body: { printerName, storeName, paperWidth }
+ * Body: { ...settingsOverrides }
  */
 app.post('/api/test-print', async (req, res) => {
   try {
-    const { printerName, storeName, paperWidth } = req.body;
-    const printer = printerName || 'POS80';
-    const buffer  = buildTestReceipt(storeName || 'ALLY CAFE', paperWidth || 48);
+    const savedSettings = getPrinterSettings();
+    const config = {
+      ...savedSettings,
+      ...(req.body || {}),
+    };
+
+    const printer = config.printerName || 'POS80';
+    const buffer  = buildTestReceipt(config);
     const result  = await sendToPrinter(printer, buffer);
     res.json(result);
   } catch (err) {

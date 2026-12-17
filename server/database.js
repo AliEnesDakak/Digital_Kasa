@@ -20,6 +20,28 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+const DEFAULT_PRINTER_SETTINGS = {
+  printerName: 'POS80',
+  storeName: 'ALLY CAFE',
+  footerMessage: 'Tesekkur ederiz!',
+  itemFontSize: 'large',
+  paperWidth: 48,
+  showOrderNumber: true,
+  showDateTime: true,
+  showPaymentMethod: true,
+  autoCut: true,
+  autoPrint: true,
+
+  // Item-by-item font settings
+  headerFont: 'double',
+  orderNumberFont: 'bold',
+  dateTimeFont: 'normal',
+  itemFont: 'double',
+  totalFont: 'double_height',
+  paymentFont: 'normal',
+  footerFont: 'normal',
+};
+
 const DEFAULT_DB = {
   stock: [],
   menu: { categories: [], products: {} },
@@ -30,7 +52,9 @@ const DEFAULT_DB = {
     expenseHistory: [],
     sessionOpenedAt: null,
   },
-  settings: {},
+  settings: {
+    printer: DEFAULT_PRINTER_SETTINGS,
+  },
   lastUpdated: new Date().toISOString(),
 };
 
@@ -95,6 +119,17 @@ function saveDatabase(partialData) {
       expenseHistory: mergedExpenses,
     };
 
+    // 6. Merge Settings (including printer)
+    const mergedSettings = {
+      ...(current.settings || {}),
+      ...(partialData.settings || {}),
+      printer: {
+        ...DEFAULT_PRINTER_SETTINGS,
+        ...(current.settings?.printer || {}),
+        ...(partialData.settings?.printer || {}),
+      },
+    };
+
     const updated = {
       ...current,
       ...partialData,
@@ -102,6 +137,7 @@ function saveDatabase(partialData) {
       menu: mergedMenu,
       orders: mergedOrders,
       session: mergedSession,
+      settings: mergedSettings,
       lastUpdated: new Date().toISOString(),
     };
 
@@ -404,9 +440,42 @@ function generateExcel(db) {
   }
 }
 
+/**
+ * Get saved printer settings from database
+ */
+function getPrinterSettings() {
+  const db = getDatabase();
+  return {
+    ...DEFAULT_PRINTER_SETTINGS,
+    ...(db.settings?.printer || {}),
+  };
+}
+
+/**
+ * Save printer settings to database.json
+ */
+function savePrinterSettings(newSettings = {}) {
+  const db = getDatabase();
+  const currentPrinter = db.settings?.printer || {};
+  const mergedPrinter = {
+    ...DEFAULT_PRINTER_SETTINGS,
+    ...currentPrinter,
+    ...newSettings,
+  };
+  const updatedSettings = {
+    ...(db.settings || {}),
+    printer: mergedPrinter,
+  };
+  saveDatabase({ ...db, settings: updatedSettings });
+  return mergedPrinter;
+}
+
 module.exports = {
   getDatabase,
   saveDatabase,
+  getPrinterSettings,
+  savePrinterSettings,
+  DEFAULT_PRINTER_SETTINGS,
   DATA_DIR,
   DB_FILE,
   EXCEL_FILE,
