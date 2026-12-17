@@ -108,8 +108,15 @@ function saveDatabase(partialData) {
     // 3. Merge Stock
     const mergedStock = Array.isArray(partialData.stock) ? partialData.stock : current.stock || [];
 
-    // 4. Merge Menu
-    const mergedMenu = partialData.menu?.categories?.length ? partialData.menu : current.menu || DEFAULT_DB.menu;
+    // 4. Merge Menu — never overwrite an existing saved menu with initial seed data
+    const hasExistingMenu = Array.isArray(current.menu?.categories) && current.menu.categories.length > 0;
+    const hasIncomingMenu = Array.isArray(partialData.menu?.categories) && partialData.menu.categories.length > 0;
+    const isIncomingSeed = Boolean(partialData.menuIsSeed);
+
+    let mergedMenu = current.menu || DEFAULT_DB.menu;
+    if (hasIncomingMenu && (!hasExistingMenu || !isIncomingSeed)) {
+      mergedMenu = partialData.menu;
+    }
 
     // 5. Merge Session info
     const mergedSession = {
@@ -130,9 +137,10 @@ function saveDatabase(partialData) {
       },
     };
 
+    const { menuIsSeed: _ignoreMenuIsSeed, ...cleanPartialData } = partialData || {};
     const updated = {
       ...current,
-      ...partialData,
+      ...cleanPartialData,
       stock: mergedStock,
       menu: mergedMenu,
       orders: mergedOrders,

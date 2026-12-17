@@ -41,7 +41,11 @@ export default function MenuEditor() {
     resetMenu,
   } = useMenuStore();
 
-  const [activeCategory, setActiveCategory] = useState(categories[0]?.id || '');
+  const [selectedCategory, setSelectedCategory] = useState(categories[0]?.id || '');
+  const activeCategory = categories.some((c) => c.id === selectedCategory)
+    ? selectedCategory
+    : (categories[0]?.id || '');
+  const setActiveCategory = setSelectedCategory;
   const getStockForProduct = useStockStore(s => s.getStockForProduct);
   const updateStockItem = useStockStore(s => s.updateStockItem);
   const addStockItem = useStockStore(s => s.addStockItem);
@@ -255,9 +259,9 @@ export default function MenuEditor() {
   const currentCategoryObj = categories.find(c => c.id === activeCategory);
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
       {/* Left: Category management */}
-      <div className="w-[260px] shrink-0 h-full flex flex-col bg-surface-muted border-r border-border overflow-hidden">
+      <div className="w-full md:w-[260px] h-[220px] md:h-full shrink-0 flex flex-col bg-surface-muted border-b md:border-b-0 md:border-r border-border overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-white shrink-0">
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-bold text-text-muted uppercase tracking-wide">Kategoriler</span>
@@ -410,7 +414,7 @@ export default function MenuEditor() {
 
                       <div className="flex-1 min-w-0 pr-1">
                         <div
-                          className={`text-[12px] font-bold leading-tight truncate ${
+                          className={`text-[12px] font-bold leading-tight whitespace-normal break-words ${
                             isActive ? 'text-text-primary' : 'text-text-secondary'
                           }`}
                         >
@@ -616,7 +620,7 @@ export default function MenuEditor() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(155px,100%),1fr))] gap-2">
               {categoryProducts
                 .filter((p) => !prodSearch.trim() || p.name.toLowerCase().includes(prodSearch.toLowerCase()))
                 .map((product, index) => {
@@ -715,7 +719,7 @@ export default function MenuEditor() {
                     onDragOver={(e) => handleProductDragOver(e, index)}
                     onDragLeave={handleProductDragLeave}
                     onDrop={(e) => handleProductDrop(e, index)}
-                    className={`relative flex flex-col justify-between p-2.5 min-h-[105px] bg-white border rounded-xl transition-all shadow-2xs select-none ${
+                    className={`relative flex flex-col justify-between p-2.5 min-h-[105px] min-w-0 bg-white border rounded-xl transition-all shadow-2xs select-none ${
                       dragOverProdIndex === index
                         ? 'ring-2 ring-pos-blue border-pos-blue bg-blue-50/40 scale-[1.01]'
                         : 'border-border hover:border-charcoal-lighter hover:shadow-xs'
@@ -761,10 +765,10 @@ export default function MenuEditor() {
 
                     {/* Middle: Name & Price & Stock Badge */}
                     <div
-                      className="flex flex-col items-center justify-center py-1 cursor-pointer"
+                      className="flex flex-col items-center justify-center py-1 cursor-pointer w-full min-w-0"
                       onClick={() => startEditProd(product)}
                     >
-                      <span className="text-[12px] font-bold text-text-primary leading-tight text-center px-1">
+                      <span className="w-full min-w-0 text-[12px] font-bold text-text-primary leading-tight text-center whitespace-normal break-words px-1">
                         {product.name}
                       </span>
                       <span className="text-[13px] font-black text-pos-green tabular-nums mt-0.5">

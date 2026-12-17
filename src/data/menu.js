@@ -1,5 +1,9 @@
 /**
- * Güncel Ally Cafe Menü Verisi — Kategoriler ve Ürün Fiyatları (TRY)
+ * İlk Kurulum (Seed) Menü Verisi — Kategoriler ve Ürün Fiyatları (TRY)
+ *
+ * NOT: Bu dosya yalnızca veritabanı (server/data/database.json) ve yerel depolama
+ * tamamen boşken ilk kurulumda varsayılan menü oluşturmak için kullanılır.
+ * Veritabanında kayıtlı menü varsa hiçbir koşulda üzerine yazılmaz.
  */
 
 export const categories = [

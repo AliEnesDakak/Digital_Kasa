@@ -479,7 +479,7 @@ export default function Stock() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[15px] font-black text-text-primary truncate">{item.name}</span>
+                        <span className="text-[15px] font-black text-text-primary whitespace-normal break-words min-w-0">{item.name}</span>
                         {/* Status Badge */}
                         {isOut ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-pos-red-light text-pos-red">

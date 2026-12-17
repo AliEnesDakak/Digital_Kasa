@@ -90,7 +90,7 @@ export default function ProductGrid({ activeCategory, onAddProduct }) {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(140px,100%),1fr))] gap-2.5">
             {displayedProducts.map((product) => {
               const s = getStockForProduct ? getStockForProduct(product) : stock[product.id];
               const isTracked = s && s.trackStock;
@@ -103,7 +103,7 @@ export default function ProductGrid({ activeCategory, onAddProduct }) {
                   type="button"
                   onClick={() => !isOut && onAddProduct(product)}
                   disabled={isOut}
-                  className={`relative flex flex-col items-center justify-center p-3 min-h-[90px] bg-white border rounded-xl transition-all text-center select-none cursor-pointer ${
+                  className={`relative flex flex-col items-center justify-center p-3 min-h-[90px] w-full min-w-0 bg-white border rounded-xl transition-all text-center select-none cursor-pointer ${
                     isOut
                       ? 'border-pos-red/40 bg-pos-red-light/20 opacity-60 cursor-not-allowed'
                       : isLow
@@ -113,12 +113,12 @@ export default function ProductGrid({ activeCategory, onAddProduct }) {
                 >
                   {/* Category tag if in global search mode */}
                   {search && product.categoryName && (
-                    <span className="text-[9px] font-bold text-text-muted bg-gray-100 px-1.5 py-0.2 rounded-full mb-1">
+                    <span className="max-w-full whitespace-normal break-words text-[9px] font-bold text-text-muted bg-gray-100 px-1.5 py-0.2 rounded-full mb-1">
                       {product.categoryName}
                     </span>
                   )}
 
-                  <span className="text-[13px] font-bold text-text-primary leading-snug line-clamp-2 px-1">
+                  <span className="w-full min-w-0 text-[13px] font-bold text-text-primary leading-snug whitespace-normal break-words px-1">
                     {product.name}
                   </span>
                   <span className="text-[14px] font-black text-pos-green tabular-nums mt-1.5">

@@ -9,7 +9,11 @@ import MenuEditor from '../components/pos/MenuEditor';
 
 export default function QuickOrder() {
   const categories = useMenuStore((s) => s.categories);
-  const [activeCategory, setActiveCategory] = useState(categories[0]?.id || '');
+  const [selectedCategory, setSelectedCategory] = useState(categories[0]?.id || '');
+  const activeCategory = categories.some((c) => c.id === selectedCategory)
+    ? selectedCategory
+    : (categories[0]?.id || '');
+  const setActiveCategory = setSelectedCategory;
   const addItem = useOrderStore((s) => s.addItem);
   const [activeTab, setActiveTab] = useState('pos'); // 'pos' | 'edit'
 
@@ -17,7 +21,7 @@ export default function QuickOrder() {
     <div className="flex flex-col h-full overflow-hidden">
       {/* Üst Bar: Sipariş / Menü Düzenle sekmeleri */}
       <div className="flex items-center bg-white border-b border-border shrink-0 h-11">
-        <div className="w-[330px] lg:w-[350px] shrink-0 h-full flex items-center px-2.5 border-r border-border gap-1.5 bg-white">
+        <div className="w-full md:w-[280px] lg:w-[320px] xl:w-[350px] shrink-0 h-full flex items-center px-2.5 md:border-r border-border gap-1.5 bg-white">
           <button
             type="button"
             onClick={() => setActiveTab('pos')}
@@ -48,26 +52,29 @@ export default function QuickOrder() {
       {/* Ana İçerik Alanı */}
       <div className="flex-1 overflow-hidden">
         {activeTab === 'pos' ? (
-          <div className="flex h-full overflow-hidden">
+          <div className="flex flex-col md:flex-row h-full overflow-hidden">
             {/* Sol Sütun: Adisyon Paneli */}
-            <div className="w-[330px] lg:w-[350px] shrink-0 h-full overflow-hidden">
+            <div className="w-full md:w-[280px] lg:w-[320px] xl:w-[350px] shrink-0 h-[42%] md:h-full overflow-hidden border-b md:border-b-0 border-border">
               <ReceiptPanel />
             </div>
 
-            {/* Orta Sütun: Dikey Kategori Listesi */}
-            <div className="w-[140px] shrink-0 h-full overflow-hidden border-r border-border bg-white p-1.5">
-              <CategoryList
-                activeCategory={activeCategory}
-                onSelectCategory={setActiveCategory}
-              />
-            </div>
+            {/* Sağ Alan: Dikey Kategori Listesi + Ürün Kartları Gridi */}
+            <div className="flex-1 min-w-0 min-h-0 flex h-full overflow-hidden">
+              {/* Orta Sütun: Dikey Kategori Listesi */}
+              <div className="w-[115px] sm:w-[130px] lg:w-[140px] shrink-0 h-full overflow-hidden border-r border-border bg-white p-1.5">
+                <CategoryList
+                  activeCategory={activeCategory}
+                  onSelectCategory={setActiveCategory}
+                />
+              </div>
 
-            {/* Sağ Sütun: Ürün Kartları Gridi */}
-            <div className="flex-1 min-w-0 h-full overflow-hidden bg-surface-muted">
-              <ProductGrid
-                activeCategory={activeCategory}
-                onAddProduct={addItem}
-              />
+              {/* Sağ Sütun: Ürün Kartları Gridi */}
+              <div className="flex-1 min-w-0 h-full overflow-hidden bg-surface-muted">
+                <ProductGrid
+                  activeCategory={activeCategory}
+                  onAddProduct={addItem}
+                />
+              </div>
             </div>
           </div>
         ) : (

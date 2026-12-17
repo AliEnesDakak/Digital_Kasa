@@ -167,7 +167,7 @@ export default function Orders() {
                     </div>
 
                     {/* Ürünler */}
-                    <div className="flex-1 px-2 text-[12px] text-text-secondary leading-snug">
+                    <div className="flex-1 min-w-0 px-2 text-[12px] text-text-secondary leading-snug whitespace-normal break-words">
                       {order.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}
                     </div>
 

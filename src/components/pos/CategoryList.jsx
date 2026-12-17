@@ -44,7 +44,7 @@ export default function CategoryList({ activeCategory, onSelectCategory }) {
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
-              className={`flex items-center gap-1.5 px-2 py-1.5 w-full rounded-lg text-left shrink-0 transition-all cursor-pointer border ${
+              className={`flex items-center gap-1.5 px-2 py-1.5 w-full min-w-0 rounded-lg text-left shrink-0 transition-all cursor-pointer border ${
                 isActive
                   ? 'bg-charcoal text-white border-charcoal shadow-xs scale-[1.02]'
                   : 'bg-gray-50/80 hover:bg-gray-100 text-text-secondary border-border/80 hover:border-gray-300'
@@ -52,7 +52,7 @@ export default function CategoryList({ activeCategory, onSelectCategory }) {
             >
               <span className="text-[14px] leading-none shrink-0">{cat.icon}</span>
               <span
-                className={`text-[11px] tracking-tight leading-tight ${
+                className={`flex-1 min-w-0 text-[11px] tracking-tight leading-tight whitespace-normal break-words ${
                   isActive ? 'font-black text-white' : 'font-bold text-text-secondary'
                 }`}
               >

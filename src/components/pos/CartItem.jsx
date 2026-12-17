@@ -8,7 +8,7 @@ export default function CartItem({ item, onIncrement, onDecrement, onRemove }) {
     <div className="px-3 py-2.5 border-b border-border hover:bg-gray-50/80 transition group bg-white">
       {/* 1. Satır: Ürün Adı (Eksiksiz Tam Gösterim) ve Satır Toplamı */}
       <div className="flex items-start justify-between gap-2 mb-1.5">
-        <div className="text-[13px] font-bold text-text-primary leading-snug whitespace-normal break-words flex-1 pr-1">
+        <div className="text-[13px] font-bold text-text-primary leading-snug whitespace-normal break-words flex-1 min-w-0 pr-1">
           {item.name}
         </div>
         <div className="text-[14px] font-black tabular-nums text-text-primary shrink-0 text-right">
